@@ -1,0 +1,25 @@
+{
+  "description": "Agent Hub: inject project context at session start and queue the session for the journal at session end.",
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${HUB_PYTHON:-python}\" -m hub context --format claude-hook"
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/claude-session-end.sh\""
+          }
+        ]
+      }
+    ]
+  }
+}

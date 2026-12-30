@@ -1,0 +1,29 @@
+# ACP harnesses the hub can drive (hub/acp). One entry = one way to start an agent.
+#   command:      argv; the first item is resolved with shutil.which (finds .cmd shims on Windows)
+#   env:          extra environment for the agent process (never secrets: this file is in git).
+#                 The adapter passes a minimal allowlist + these + caller env + PYTHONIOENCODING=utf-8.
+#   model_option: id of the session config option that selects the model (default "model")
+# Auth stays on each node: opencode auth login / claude /login (once) / codex login.
+
+harnesses:
+  opencode:
+    command: [opencode, acp]
+    # Edits, shell and web fetches need approval (request_permission -> #needs-you).
+    env:
+      OPENCODE_CONFIG_CONTENT: '{"permission": {"edit": "ask", "bash": "ask", "webfetch": "ask"}}'
+    model_option: model
+
+  claude:
+    command: [claude-agent-acp]
+    env: {}
+    model_option: model
+    # Hub agents hand work off with hub blocks, never with Claude's own subagents (they'd skip the hub).
+    session_meta:
+      claudeCode:
+        options:
+          disallowedTools: [Agent, Task]
+
+  codex:
+    command: [codex-acp]
+    env: {}
+    model_option: model

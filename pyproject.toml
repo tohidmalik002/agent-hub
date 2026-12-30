@@ -1,0 +1,16 @@
+[project]
+name = "agent-hub"
+version = "0.0.1"
+description = "One controller for all your AI harnesses"
+requires-python = ">=3.11"
+dependencies = ["pyyaml>=6", "markitdown[docx,pptx,pdf]>=0.1.10", "openpyxl>=3.1", "mcp>=2.4,<3", "agent-client-protocol>=1.1,<2", "discord.py>=2.4,<3"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[tool.setuptools.packages.find]
+include = ["hub*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

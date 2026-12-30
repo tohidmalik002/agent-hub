@@ -1,0 +1,5 @@
+* text=auto eol=lf
+*.cmd text eol=crlf
+*.bat text eol=crlf
+# Journal entries are append-only, one file each; union merge as a backstop.
+.hub/journal/** merge=union

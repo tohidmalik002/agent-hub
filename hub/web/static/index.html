@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent Hub</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #f6f7f9;
+    --panel: #ffffff;
+    --border: #d9dde3;
+    --text: #1c2026;
+    --muted: #5f6b7a;
+    --accent: #2563eb;
+    --row: #f3f5f8;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #11141a;
+      --panel: #1a1f27;
+      --border: #2c3440;
+      --text: #e6e9ef;
+      --muted: #9aa5b4;
+      --accent: #7aa7ff;
+      --row: #202631;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 16px;
+    background: var(--bg);
+    color: var(--text);
+    font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 14px;
+  }
+  h1 { font-size: 18px; margin: 0; }
+  #status { color: var(--muted); font-size: 12px; }
+  main {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+  }
+  @media (max-width: 760px) {
+    main { grid-template-columns: minmax(0, 1fr); }
+  }
+  section {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  h2 {
+    font-size: 13px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--muted);
+    margin: 0 0 8px;
+  }
+  .scroll { overflow: auto; max-height: 48vh; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 5px 6px; border-bottom: 1px solid var(--border); }
+  th { color: var(--muted); font-weight: 600; position: sticky; top: 0; background: var(--panel); }
+  tr:nth-child(even) td { background: var(--row); }
+  ul { margin: 0; padding: 0; list-style: none; }
+  li { padding: 5px 0; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
+  li:last-child { border-bottom: 0; }
+  .when { color: var(--muted); font-size: 12px; margin-right: 6px; }
+  .kind { color: var(--accent); font-weight: 600; }
+  .instance { color: var(--muted); }
+  .tag {
+    display: inline-block;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 0 6px;
+    margin-left: 4px;
+    font-size: 11px;
+    color: var(--muted);
+  }
+  #project-name { color: var(--muted); font-size: 12px; margin-left: 6px; }
+  pre {
+    margin: 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    font: 12px/1.5 ui-monospace, SFMono-Regular, Consolas, monospace;
+  }
+  .empty { color: var(--muted); font-style: italic; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Agent Hub</h1>
+  <span id="status">loading…</span>
+</header>
+<main>
+  <section id="panel-instances">
+    <h2>Instances</h2>
+    <div class="scroll">
+      <table>
+        <thead><tr><th>Persona</th><th>Group</th><th>State</th><th>Updated</th></tr></thead>
+        <tbody id="instances-body"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="panel-events">
+    <h2>Live events</h2>
+    <div class="scroll"><ul id="events-list"></ul></div>
+  </section>
+
+  <section id="panel-state">
+    <h2>Project state<span id="project-name"></span></h2>
+    <div class="scroll"><pre id="state-text"></pre></div>
+  </section>
+
+  <section id="panel-journal">
+    <h2>Recent journal</h2>
+    <div class="scroll"><ul id="journal-list"></ul></div>
+  </section>
+</main>
+<script>
+(function () {
+  "use strict";
+  var POLL_MS = 5000;
+  var MAX_EVENTS = 200;
+  var lastEventId = 0;
+  var events = [];
+
+  function $(id) { return document.getElementById(id); }
+
+  function make(tag, text, cls) {
+    var node = document.createElement(tag);
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    if (cls) node.className = cls;
+    return node;
+  }
+
+  function fmtTime(iso) {
+    if (!iso) return "";
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return String(iso);
+    return d.toLocaleString();
+  }
+
+  function fetchJSON(url) {
+    return fetch(url, { cache: "no-store" }).then(function (res) {
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      return res.json();
+    });
+  }
+
+  function refreshInstances() {
+    return fetchJSON("/api/instances").then(function (rows) {
+      var body = $("instances-body");
+      body.replaceChildren();
+      if (!rows.length) {
+        var tr = document.createElement("tr");
+        var td = make("td", "No instances", "empty");
+        td.colSpan = 4;
+        tr.appendChild(td);
+        body.appendChild(tr);
+        return;
+      }
+      rows.forEach(function (row) {
+        var tr = document.createElement("tr");
+        tr.appendChild(make("td", row.persona));
+        tr.appendChild(make("td", row.group));
+        tr.appendChild(make("td", row.state));
+        tr.appendChild(make("td", fmtTime(row.updated)));
+        body.appendChild(tr);
+      });
+    });
+  }
+
+  function renderEvents() {
+    var list = $("events-list");
+    list.replaceChildren();
+    if (!events.length) {
+      list.appendChild(make("li", "No events yet", "empty"));
+      return;
+    }
+    events.forEach(function (ev) {
+      var li = document.createElement("li");
+      li.appendChild(make("span", fmtTime(ev.at), "when"));
+      li.appendChild(make("span", ev.kind, "kind"));
+      if (ev.instance) li.appendChild(make("span", " " + ev.instance, "instance"));
+      var data = ev.data && Object.keys(ev.data).length ? " " + JSON.stringify(ev.data) : "";
+      if (data) li.appendChild(make("span", data));
+      list.appendChild(li);
+    });
+  }
+
+  function refreshEvents() {
+    return fetchJSON("/api/events?since=" + encodeURIComponent(lastEventId) + "&limit=200")
+      .then(function (rows) {
+        if (rows.length) {
+          rows.forEach(function (ev) {
+            if (ev.id > lastEventId) lastEventId = ev.id;
+            events.unshift(ev);
+          });
+          events.sort(function (a, b) { return b.id - a.id; });
+          if (events.length > MAX_EVENTS) events.length = MAX_EVENTS;
+        }
+        renderEvents();
+      });
+  }
+
+  function refreshState() {
+    return fetchJSON("/api/state").then(function (data) {
+      $("project-name").textContent = data.project ? " · " + data.project : "";
+      var pre = $("state-text");
+      if (data.state) {
+        pre.textContent = data.state;
+        pre.classList.remove("empty");
+      } else {
+        pre.textContent = "(no state.md)";
+        pre.classList.add("empty");
+      }
+    });
+  }
+
+  function refreshJournal() {
+    return fetchJSON("/api/journal?limit=20").then(function (rows) {
+      var list = $("journal-list");
+      list.replaceChildren();
+      if (!rows.length) {
+        list.appendChild(make("li", "No journal entries", "empty"));
+        return;
+      }
+      rows.forEach(function (entry) {
+        var li = document.createElement("li");
+        li.appendChild(make("span", fmtTime(entry.created), "when"));
+        li.appendChild(make("span", entry.title));
+        (entry.tags || []).forEach(function (tag) {
+          li.appendChild(make("span", "#" + tag, "tag"));
+        });
+        list.appendChild(li);
+      });
+    });
+  }
+
+  function refreshAll() {
+    return Promise.all([
+      refreshInstances(),
+      refreshEvents(),
+      refreshState(),
+      refreshJournal()
+    ]).then(function () {
+      $("status").textContent = "updated " + new Date().toLocaleTimeString();
+    }).catch(function () {
+      $("status").textContent = "connection lost — retrying";
+    });
+  }
+
+  refreshAll();
+  setInterval(refreshAll, POLL_MS);
+})();
+</script>
+</body>
+</html>

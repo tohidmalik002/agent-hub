@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "hub": {
+      "command": "${HUB_PYTHON:-python}",
+      "args": [
+        "-m",
+        "hub",
+        "mcp"
+      ]
+    }
+  }
+}

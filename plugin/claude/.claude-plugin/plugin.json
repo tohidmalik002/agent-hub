@@ -1,0 +1,5 @@
+{
+  "name": "hub",
+  "version": "0.0.1",
+  "description": "Agent Hub: shared context, session journal and coordination for AI coding agents."
+}

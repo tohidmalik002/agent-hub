@@ -1,0 +1,9 @@
+#!/usr/bin/env sh
+# Run the test suite, then check the exported agent files are up to date.
+set -e
+cd "$(dirname "$0")/.."
+PY=.venv/Scripts/python
+[ -x "$PY" ] || PY=.venv/bin/python
+[ -x "$PY" ] || PY=python
+"$PY" -m pytest -q "$@"
+"$PY" -m hub export --check

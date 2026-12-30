@@ -1,0 +1,13 @@
+.env
+credentials*
+token.json
+.tmp/
+.hub/worktrees/
+.hub/cache/
+__pycache__/
+*.pyc
+node_modules/
+dist/
+.venv/
+*.egg-info/
+.claude/worktrees/

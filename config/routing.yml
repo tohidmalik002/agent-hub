@@ -1,0 +1,18 @@
+# Routing rules. Code applies these; no model decides routing.
+# Pick = first route in models.yml `preference` whose tags include every `needs` tag,
+# that runs on an online node and whose provider is under its usage limit.
+
+# Precedence of whoever asks for a model: task request > project > group > global.
+precedence: [task, project, group, global]
+
+# When to switch a persona to its `escalate` needs (fork the full context).
+escalate_on:
+  - repeated_failure      # same check failed twice (ladder step 2)
+  - merge_conflict
+  - protected_path        # the task touches project.yml protected_paths
+
+# A persona with reviewer_diversity: true must use a different family from the author.
+reviewer_diversity: true
+
+# Nothing fits: try the next route; if none, queue the task and ping #needs-you.
+fallback: queue_and_ping
